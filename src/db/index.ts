@@ -1,0 +1,239 @@
+// ============================================
+// GYNTRIX - BASE DE DATOS (Dexie.js)
+// © APV Labs - Propiedad intelectual de APV Labs
+// ============================================
+
+import Dexie, { type Table } from 'dexie';
+import type { GymConfig, Client, Routine, WorkoutSession } from '@/types';
+
+export class GyntrixDB extends Dexie {
+  gymConfig!: Table<GymConfig>;
+  clients!: Table<Client>;
+  routines!: Table<Routine>;
+  workouts!: Table<WorkoutSession>;
+
+  constructor() {
+    super('GyntrixDB');
+    
+    this.version(1).stores({
+      gymConfig: 'id',
+      clients: 'id, name, createdAt',
+      routines: 'id, clientId, day, createdAt',
+      workouts: 'id, clientId, routineId, date, createdAt',
+    });
+  }
+
+  // ============================================
+  // MÉTODOS DE CONFIGURACIÓN
+  // ============================================
+  
+  async getConfig(): Promise<GymConfig | undefined> {
+    return await this.gymConfig.get('main');
+  }
+
+  async saveConfig(config: Omit<GymConfig, 'id'>): Promise<void> {
+    await this.gymConfig.put({ ...config, id: 'main' });
+  }
+
+  async hasConfig(): Promise<boolean> {
+    const count = await this.gymConfig.count();
+    return count > 0;
+  }
+
+  // ============================================
+  // MÉTODOS DE CLIENTES
+  // ============================================
+  
+  async getAllClients(): Promise<Client[]> {
+    return await this.clients.orderBy('name').toArray();
+  }
+
+  async getClientById(id: string): Promise<Client | undefined> {
+    return await this.clients.get(id);
+  }
+
+  async createClient(client: Client): Promise<void> {
+    const exists = await this.clients.get(client.id);
+    if (exists) {
+      throw new Error(`Cliente con ID ${client.id} ya existe`);
+    }
+    await this.clients.put(client);
+  }
+
+  async updateClient(client: Client): Promise<void> {
+    await this.clients.put({ ...client, updatedAt: new Date() });
+  }
+
+  async deleteClient(id: string): Promise<void> {
+    // Eliminar en cascada: rutinas y entrenamientos
+    await this.transaction('rw', this.clients, this.routines, this.workouts, async () => {
+      await this.clients.delete(id);
+      await this.routines.where('clientId').equals(id).delete();
+      await this.workouts.where('clientId').equals(id).delete();
+    });
+  }
+
+  async updateClientWeight(id: string, newWeight: number): Promise<void> {
+    const client = await this.clients.get(id);
+    if (client) {
+      await this.clients.put({ 
+        ...client, 
+        currentWeight: newWeight,
+        updatedAt: new Date() 
+      });
+    }
+  }
+
+  // ============================================
+  // MÉTODOS DE RUTINAS
+  // ============================================
+  
+  async getRoutinesByClient(clientId: string): Promise<Routine[]> {
+    return await this.routines.where('clientId').equals(clientId).toArray();
+  }
+
+  async getRoutineById(id: string): Promise<Routine | undefined> {
+    return await this.routines.get(id);
+  }
+
+  async createRoutine(routine: Routine): Promise<void> {
+    await this.routines.put(routine);
+  }
+
+  async updateRoutine(routine: Routine): Promise<void> {
+    await this.routines.put({ ...routine, updatedAt: new Date() });
+  }
+
+  async deleteRoutine(id: string): Promise<void> {
+    await this.routines.delete(id);
+  }
+
+  // ============================================
+  // MÉTODOS DE ENTRENAMIENTOS
+  // ============================================
+  
+  async getWorkoutsByClient(clientId: string): Promise<WorkoutSession[]> {
+    return await this.workouts
+      .where('clientId')
+      .equals(clientId)
+      .reverse()
+      .sortBy('date');
+  }
+
+  async getWorkoutsByExercise(clientId: string, exerciseName: string): Promise<WorkoutSession[]> {
+    const allWorkouts = await this.getWorkoutsByClient(clientId);
+    return allWorkouts.filter(w => 
+      w.exercises.some(e => e.exerciseName.toLowerCase() === exerciseName.toLowerCase())
+    );
+  }
+
+  async getLastWorkoutsByClient(clientId: string, limit: number): Promise<WorkoutSession[]> {
+    return await this.workouts
+      .where('clientId')
+      .equals(clientId)
+      .reverse()
+      .limit(limit)
+      .sortBy('date');
+  }
+
+  async createWorkout(workout: WorkoutSession): Promise<void> {
+    await this.workouts.put(workout);
+  }
+
+  async deleteWorkout(id: string): Promise<void> {
+    await this.workouts.delete(id);
+  }
+
+  async getWorkoutCountByClient(clientId: string): Promise<number> {
+    return await this.workouts.where('clientId').equals(clientId).count();
+  }
+
+  // ============================================
+  // MÉTODOS DE ANÁLISIS
+  // ============================================
+  
+  async getExerciseHistory(
+    clientId: string, 
+    exerciseName: string, 
+    limit: number = 10
+  ): Promise<{ date: Date; weight: number; reps: number }[]> {
+    const workouts = await this.getWorkoutsByClient(clientId);
+    const history: { date: Date; weight: number; reps: number }[] = [];
+    
+    for (const workout of workouts) {
+      const exercise = workout.exercises.find(
+        e => e.exerciseName.toLowerCase() === exerciseName.toLowerCase()
+      );
+      if (exercise) {
+        history.push({
+          date: workout.date,
+          weight: exercise.weight,
+          reps: exercise.reps,
+        });
+      }
+    }
+    
+    return history.slice(0, limit);
+  }
+
+  // ============================================
+  // MÉTODOS DE BACKUP/RESTORE
+  // ============================================
+  
+  async exportAllData() {
+    const [gymConfig, clients, routines, workouts] = await Promise.all([
+      this.gymConfig.toArray(),
+      this.clients.toArray(),
+      this.routines.toArray(),
+      this.workouts.toArray(),
+    ]);
+
+    return {
+      version: '1.0.0',
+      exportedAt: new Date().toISOString(),
+      gymConfig: gymConfig[0] || null,
+      clients,
+      routines,
+      workouts,
+    };
+  }
+
+  async importAllData(data: {
+    gymConfig: GymConfig;
+    clients: Client[];
+    routines: Routine[];
+    workouts: WorkoutSession[];
+  }): Promise<void> {
+    await this.transaction('rw', this.gymConfig, this.clients, this.routines, this.workouts, async () => {
+      await this.gymConfig.clear();
+      await this.clients.clear();
+      await this.routines.clear();
+      await this.workouts.clear();
+
+      if (data.gymConfig) {
+        await this.gymConfig.put(data.gymConfig);
+      }
+      if (data.clients?.length) {
+        await this.clients.bulkPut(data.clients);
+      }
+      if (data.routines?.length) {
+        await this.routines.bulkPut(data.routines);
+      }
+      if (data.workouts?.length) {
+        await this.workouts.bulkPut(data.workouts);
+      }
+    });
+  }
+
+  async resetAllData(): Promise<void> {
+    await this.transaction('rw', this.gymConfig, this.clients, this.routines, this.workouts, async () => {
+      await this.gymConfig.clear();
+      await this.clients.clear();
+      await this.routines.clear();
+      await this.workouts.clear();
+    });
+  }
+}
+
+// Instancia singleton de la base de datos
+export const db = new GyntrixDB();
