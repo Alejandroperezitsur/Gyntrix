@@ -3,6 +3,7 @@
 // © APV Labs - Propiedad intelectual de APV Labs
 // ============================================
 
+import { prepareGym } from './demo';
 import { useEffect, useState } from 'react';
 import { useAppStore } from '@/store';
 import { useDynamicTheme } from '@/hooks';
@@ -41,6 +42,7 @@ function App() {
   // Cargar configuración al iniciar
   useEffect(() => {
     const init = async () => {
+      await prepareGym();
       await loadConfig();
       setIsInitialLoading(false);
     };

@@ -75,6 +75,7 @@ export function SetupWizard() {
           <CardDescription>
             Configura tu gimnasio para comenzar
           </CardDescription>
+          <a className="inline-flex min-h-11 items-center justify-center rounded-lg bg-cyan-800 px-4 font-semibold text-white" href="?demo=1">Explorar gimnasio de muestra</a>
         </CardHeader>
 
         <CardContent className="space-y-6">

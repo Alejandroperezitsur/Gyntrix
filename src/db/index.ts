@@ -3,6 +3,7 @@
 // © APV Labs - Propiedad intelectual de APV Labs
 // ============================================
 
+import { demoMode } from '@/demoMode';
 import Dexie, { type Table } from 'dexie';
 import type { GymConfig, Client, Routine, WorkoutSession } from '@/types';
 
@@ -13,7 +14,7 @@ export class GyntrixDB extends Dexie {
   workouts!: Table<WorkoutSession>;
 
   constructor() {
-    super('GyntrixDB');
+    super(demoMode ? 'GyntrixDemo' : 'GyntrixDB');
     
     this.version(1).stores({
       gymConfig: 'id',
