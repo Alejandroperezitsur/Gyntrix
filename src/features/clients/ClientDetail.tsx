@@ -3,6 +3,8 @@
 // © APV Labs - Propiedad intelectual de APV Labs
 // ============================================
 
+import { liveQuery } from 'dexie';
+import { db } from '@/db';
 import { useState, useEffect } from 'react';
 import { 
   Dumbbell, 
@@ -43,6 +45,12 @@ export function ClientDetail({
   const { routines, hasRoutines } = useClientRoutines(clientId);
   const { workouts, hasWorkouts, lastWorkout, totalWorkouts } = useClientWorkouts(clientId);
   const { deleteClient, getClientAnalytics } = useAppStore();
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => {
+    const subscription = liveQuery(() => clientId ? db.drafts.get(clientId) : undefined)
+      .subscribe({ next: draft => setHasDraft(!!draft), error: () => setHasDraft(false) });
+    return () => subscription.unsubscribe();
+  }, [clientId]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -150,7 +158,7 @@ export function ClientDetail({
           style={{ backgroundColor: 'var(--gym-primary, #3b82f6)' }}
         >
           <Play className="w-5 h-5" />
-          <span className="text-xs">Entrenar</span>
+          <span className="text-xs text-center">{hasDraft ? 'Continuar entrenamiento' : 'Entrenar'}</span>
         </Button>
         <Button 
           onClick={onCreateRoutine}

@@ -52,6 +52,15 @@ export interface ExerciseLog {
   sets: number;
 }
 
+export interface WorkoutDraft {
+  id: string;
+  clientId: string;
+  routineId: string;
+  startedAt: Date;
+  logs: Record<string, ExerciseLog>;
+  lastExerciseId?: string;
+}
+
 export interface WorkoutSession {
   id: string;
   clientId: string;

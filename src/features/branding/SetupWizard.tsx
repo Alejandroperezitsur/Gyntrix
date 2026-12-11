@@ -146,7 +146,7 @@ export function SetupWizard() {
                       type="button"
                       variant="outline"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full"
+                      className="w-full min-h-11"
                     >
                       <Upload className="w-4 h-4 mr-2" />
                       {logo ? 'Cambiar logo' : 'Subir logo'}

@@ -5,13 +5,14 @@
 
 import { demoMode } from '@/demoMode';
 import Dexie, { type Table } from 'dexie';
-import type { GymConfig, Client, Routine, WorkoutSession } from '@/types';
+import type { GymConfig, Client, Routine, WorkoutSession, WorkoutDraft } from '@/types';
 
 export class GyntrixDB extends Dexie {
   gymConfig!: Table<GymConfig>;
   clients!: Table<Client>;
   routines!: Table<Routine>;
   workouts!: Table<WorkoutSession>;
+  drafts!: Table<WorkoutDraft, string>;
 
   constructor() {
     super(demoMode ? 'GyntrixDemo' : 'GyntrixDB');
@@ -22,6 +23,7 @@ export class GyntrixDB extends Dexie {
       routines: 'id, clientId, day, createdAt',
       workouts: 'id, clientId, routineId, date, createdAt',
     });
+    this.version(2).stores({ drafts: 'clientId, routineId' });
   }
 
   // ============================================
@@ -67,7 +69,8 @@ export class GyntrixDB extends Dexie {
 
   async deleteClient(id: string): Promise<void> {
     // Eliminar en cascada: rutinas y entrenamientos
-    await this.transaction('rw', this.clients, this.routines, this.workouts, async () => {
+    await this.transaction('rw', this.clients, this.routines, this.workouts, this.drafts, async () => {
+      await this.drafts.delete(id);
       await this.clients.delete(id);
       await this.routines.where('clientId').equals(id).delete();
       await this.workouts.where('clientId').equals(id).delete();
@@ -106,7 +109,10 @@ export class GyntrixDB extends Dexie {
   }
 
   async deleteRoutine(id: string): Promise<void> {
-    await this.routines.delete(id);
+    await this.transaction('rw', this.routines, this.drafts, async () => {
+      await this.drafts.where('routineId').equals(id).delete();
+      await this.routines.delete(id);
+    });
   }
 
   // ============================================
@@ -135,6 +141,19 @@ export class GyntrixDB extends Dexie {
       .reverse()
       .limit(limit)
       .sortBy('date');
+  }
+
+  async finishDraft(draft: WorkoutDraft): Promise<void> {
+    await this.transaction('rw', this.drafts, this.workouts, async () => {
+      const saved = await this.drafts.get(draft.clientId);
+      if (saved?.id !== draft.id) throw new Error('El borrador ya cambió');
+      const date = new Date();
+      await this.workouts.add({
+        id: saved.id, clientId: saved.clientId, routineId: saved.routineId,
+        date, createdAt: date, exercises: Object.values(saved.logs),
+      });
+      await this.drafts.delete(saved.clientId);
+    });
   }
 
   async createWorkout(workout: WorkoutSession): Promise<void> {
@@ -205,7 +224,8 @@ export class GyntrixDB extends Dexie {
     routines: Routine[];
     workouts: WorkoutSession[];
   }): Promise<void> {
-    await this.transaction('rw', this.gymConfig, this.clients, this.routines, this.workouts, async () => {
+    await this.transaction('rw', [this.gymConfig, this.clients, this.routines, this.workouts, this.drafts], async () => {
+      await this.drafts.clear();
       await this.gymConfig.clear();
       await this.clients.clear();
       await this.routines.clear();
@@ -227,7 +247,8 @@ export class GyntrixDB extends Dexie {
   }
 
   async resetAllData(): Promise<void> {
-    await this.transaction('rw', this.gymConfig, this.clients, this.routines, this.workouts, async () => {
+    await this.transaction('rw', [this.gymConfig, this.clients, this.routines, this.workouts, this.drafts], async () => {
+      await this.drafts.clear();
       await this.gymConfig.clear();
       await this.clients.clear();
       await this.routines.clear();
