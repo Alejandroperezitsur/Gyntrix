@@ -13,7 +13,13 @@ export async function prepareGym() {
       const routineId = 'routine-' + index;
       const exercise = { id: 'row', name: 'Remo con mancuerna', sets: 3, targetReps: 10 };
       await db.clients.add({ id: clientId, name, age: 26 + index, initialWeight: 70 + index, currentWeight: 70 + index, ...timestamps });
-      await db.routines.add({ id: routineId, clientId, name: 'Fuerza básica', day: 'Lunes', exercises: [exercise], ...timestamps });
+      const exercises = [
+        exercise,
+        { id: 'squat', name: 'Sentadilla con mancuerna', sets: 3, targetReps: 10 },
+        { id: 'press', name: 'Press de hombro', sets: 3, targetReps: 8 },
+      ];
+      await db.routines.add({ id: routineId, clientId, name: 'Fuerza básica', day: 'Lunes', exercises, ...timestamps });
+      if (index === 2) continue;
       for (const daysAgo of [7, 3]) {
         const date = new Date(now);
         date.setDate(date.getDate() - daysAgo);

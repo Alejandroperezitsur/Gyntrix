@@ -147,10 +147,12 @@ export class GyntrixDB extends Dexie {
     await this.transaction('rw', this.drafts, this.workouts, async () => {
       const saved = await this.drafts.get(draft.clientId);
       if (saved?.id !== draft.id) throw new Error('El borrador ya cambió');
+      const exercises = Object.values(saved.logs).filter(log => saved.completedExerciseIds?.includes(log.exerciseId));
+      if (!exercises.length) throw new Error('Marca al menos un ejercicio como realizado');
       const date = new Date();
       await this.workouts.add({
         id: saved.id, clientId: saved.clientId, routineId: saved.routineId,
-        date, createdAt: date, exercises: Object.values(saved.logs),
+        date, createdAt: date, exercises,
       });
       await this.drafts.delete(saved.clientId);
     });

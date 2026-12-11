@@ -59,6 +59,7 @@ export interface WorkoutDraft {
   startedAt: Date;
   logs: Record<string, ExerciseLog>;
   lastExerciseId?: string;
+  completedExerciseIds?: string[];
 }
 
 export interface WorkoutSession {

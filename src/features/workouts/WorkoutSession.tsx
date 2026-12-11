@@ -21,7 +21,18 @@ import { useSelectedClient } from '@/hooks';
 import { EmptyState } from '@/components/EmptyState';
 // Validaciones inline para evitar imports no usados
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Routine, WorkoutDraft, WorkoutSession as CompletedWorkout } from '@/types';
+import {
+  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@/components/ui/alert-dialog';
+import type { ExerciseLog, Routine, WorkoutDraft, WorkoutSession as CompletedWorkout } from '@/types';
+
+function logError(log: ExerciseLog) {
+  if (!Number.isFinite(log.weight) || log.weight < 0) return 'Ingresa un peso de 0 kg o más.';
+  if (!Number.isInteger(log.reps) || log.reps < 1 || !Number.isInteger(log.sets) || log.sets < 1) {
+    return 'Ingresa números enteros de al menos 1 para reps y series.';
+  }
+}
 
 interface WorkoutSessionProps {
   onComplete: () => void;
@@ -40,7 +51,6 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
   const persistedId = useRef<string | undefined>(undefined);
   const latestDraft = useRef<WorkoutDraft | undefined>(undefined);
   const [draft, setDraft] = useState<WorkoutDraft>();
-  const [resumeExercise, setResumeExercise] = useState<string>();
   const busy = useRef(false);
   
   const selectedRoutineId = draft?.routineId ?? '';
@@ -51,6 +61,11 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
   const [elapsedTime, setElapsedTime] = useState(0);
 
   const selectedRoutine = routines.find(r => r.id === selectedRoutineId);
+  const completedIds = draft?.completedExerciseIds ?? [];
+  const completedLogs = completedIds.flatMap(id => exerciseLogs[id] ? [exerciseLogs[id]] : []);
+  const exerciseCount = Object.keys(exerciseLogs).length;
+  const canFinish = completedLogs.length > 0 && !isLoading && saveStatus !== 'failed';
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
     if (!startTime) return;
@@ -78,7 +93,6 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
       setRoutines(clientRoutines);
       setHistory(previousWorkouts);
       setActiveExercise(saved?.lastExerciseId ?? clientRoutines.find(routine => routine.id === saved?.routineId)?.exercises[0]?.id);
-      setResumeExercise(saved?.lastExerciseId);
       setSaveStatus('saved');
       setLoaded(true);
     }).catch(() => {
@@ -128,6 +142,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
   function updateExerciseLog(exerciseId: string, field: 'weight' | 'reps' | 'sets', value: number) {
     const current = latestDraft.current;
     if (!current || busy.current) return;
+    setErrors({});
     keepDraft({
       ...current, lastExerciseId: exerciseId,
       logs: { ...current.logs, [exerciseId]: { ...current.logs[exerciseId], [field]: value } },
@@ -146,28 +161,34 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
     }
   }
 
-  const handleComplete = async () => {
+  function toggleCompleted(exerciseId: string) {
     const current = latestDraft.current;
     if (!current || busy.current) return;
-
-    setErrors({});
-
-    // Validar logs
-    const validationErrors: string[] = [];
-    Object.entries(current.logs).forEach(([, log]) => {
-      if (!Number.isFinite(log.weight) || log.weight < 0) {
-        validationErrors.push(`${log.exerciseName}: peso inválido`);
-      }
-      if (!Number.isInteger(log.reps) || log.reps < 1 || !Number.isInteger(log.sets) || log.sets < 1) {
-        validationErrors.push(`${log.exerciseName}: reps inválidas`);
-      }
-    });
-
-    if (validationErrors.length > 0) {
-      setErrors({ exercises: validationErrors[0] });
+    const ids = current.completedExerciseIds ?? [];
+    if (ids.includes(exerciseId)) {
+      setErrors({});
+      keepDraft({ ...current, completedExerciseIds: ids.filter(id => id !== exerciseId) });
       return;
     }
+    const error = logError(current.logs[exerciseId]);
+    if (error) {
+      setErrors({ [exerciseId]: error });
+      return;
+    }
+    setErrors({});
+    keepDraft({ ...current, completedExerciseIds: [...ids, exerciseId] });
+  }
 
+  const handleComplete = async () => {
+    const current = latestDraft.current;
+    if (!current || busy.current || !current.completedExerciseIds?.length) return;
+    const invalidId = current.completedExerciseIds.find(id => logError(current.logs[id]));
+    if (invalidId) {
+      setActiveExercise(invalidId);
+      setErrors({ [invalidId]: logError(current.logs[invalidId]) ?? '' });
+      return;
+    }
+    setErrors({});
     busy.current = true;
     setIsLoading(true);
     try {
@@ -264,6 +285,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
             <div>
               <h2 className="font-bold text-lg">{selectedRoutine.name}</h2>
               <p className="text-sm text-slate-600">{client?.name}</p>
+              <p className="mt-2 text-sm font-semibold text-cyan-900" aria-live="polite">
+                {completedLogs.length} de {exerciseCount} realizados
+              </p>
               <p role="status" className="mt-1 text-xs text-slate-600">
                 {saveStatus === 'saving' ? 'Guardando…' : saveStatus === 'saved' ? 'Guardado en este dispositivo' : 'Borrador sin guardar'}
               </p>
@@ -284,6 +308,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
         {selectedRoutine.exercises.map((exercise, index) => {
           const log = exerciseLogs[exercise.id];
           const isExpanded = activeExercise === exercise.id;
+          const isComplete = completedIds.includes(exercise.id);
           const exerciseName = exercise.name.trim().toLocaleLowerCase();
           const previous = history.find(workout => workout.exercises.some(entry =>
             entry.exerciseId === exercise.id || entry.exerciseName.trim().toLocaleLowerCase() === exerciseName,
@@ -295,7 +320,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
           if (!log) return null;
 
           return (
-            <Card key={exercise.id} className={isExpanded ? 'ring-2 ring-blue-500' : ''}>
+            <Card key={exercise.id} className={
+              isExpanded ? 'gap-0 py-2 ring-2 ring-cyan-700' : 'gap-0 py-0'
+            }>
               <button type="button" className="w-full min-h-11 p-4 text-left" aria-expanded={isExpanded}
                 onClick={() => openExercise(exercise.id)}
               >
@@ -305,10 +332,11 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                       className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold"
                       style={{ backgroundColor: 'var(--gym-primary, #3b82f6)' }}
                     >
-                      {index + 1}
+                      {isComplete ? <Check className="size-4" aria-hidden="true" /> : index + 1}
                     </span>
                     <div>
                       <CardTitle className="text-base">{exercise.name}</CardTitle>
+                      {isComplete && <span className="text-xs font-semibold text-cyan-900">Realizado</span>}
                       <p className="text-sm text-slate-500">
                         {isExpanded
                           ? `Objetivo: ${exercise.sets} series × ${exercise.targetReps} reps`
@@ -353,9 +381,6 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                         className="h-12 text-lg text-center"
                         placeholder="0"
                         min="0"
-                        ref={resumeExercise === exercise.id ? input => {
-                          if (input) { input.focus(); setResumeExercise(undefined); }
-                        } : undefined}
                         aria-label={exercise.name + ': peso en kg'}
                       />
                     </div>
@@ -384,16 +409,18 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                       />
                     </div>
                   </div>
+                  {errors[exercise.id] && <p role="alert" className="text-sm text-red-700">{errors[exercise.id]}</p>}
+                  <Button type="button" aria-pressed={isComplete} variant={isComplete ? 'outline' : 'default'}
+                    className="min-h-11 w-full transition-colors duration-200 motion-reduce:transition-none"
+                    disabled={isLoading} onClick={() => toggleCompleted(exercise.id)}>
+                    {isComplete ? 'Desmarcar ejercicio' : 'Marcar como realizado'}
+                  </Button>
                 </CardContent>
               )}
             </Card>
           );
         })}
       </div>
-
-      {errors.exercises && (
-        <p className="text-sm text-red-500 text-center">{errors.exercises}</p>
-      )}
 
       {saveStatus === 'failed' && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
@@ -434,14 +461,39 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
           <X className="w-5 h-5 mr-2" />
           Guardar y salir
         </Button>
-        <Button 
-          onClick={handleComplete}
-          disabled={isLoading || saveStatus === 'failed'}
-          className="flex-1 h-14 bg-slate-900 text-lg text-white hover:bg-slate-800"
-        >
-          <Check className="w-5 h-5 mr-2" />
-          {isLoading ? 'Guardando...' : 'Finalizar'}
-        </Button>
+        {completedLogs.length === exerciseCount ? (
+          <Button disabled={!canFinish} className="min-h-14 flex-1 bg-slate-900 text-white hover:bg-slate-800" onClick={handleComplete}>
+            <Check className="size-4" aria-hidden="true" />
+            {isLoading ? 'Guardando…' : 'Finalizar'}
+          </Button>
+        ) : (
+          <AlertDialog open={reviewOpen} onOpenChange={setReviewOpen}>
+            <AlertDialogTrigger asChild>
+              <Button disabled={!canFinish} className="min-h-14 flex-1 bg-slate-900 text-white hover:bg-slate-800">
+                <Check className="size-4" aria-hidden="true" />
+                {isLoading ? 'Guardando…' : 'Finalizar'}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Finalizar entrenamiento parcial</AlertDialogTitle>
+                <AlertDialogDescription>Se guardarán {completedLogs.length} de {exerciseCount} ejercicios.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <ul className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+                {completedLogs.map(log => (
+                  <li key={log.exerciseId}>
+                    <strong>{log.exerciseName}</strong>
+                    <div>{log.weight} kg · {log.sets} series × {log.reps} reps</div>
+                  </li>
+                ))}
+              </ul>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="min-h-11">Volver al entrenamiento</AlertDialogCancel>
+                <AlertDialogAction className="min-h-11" onClick={handleComplete}>Guardar sesión</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </div>
     </div>
   );
