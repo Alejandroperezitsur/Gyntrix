@@ -357,8 +357,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
         <Button 
           onClick={handleComplete}
           disabled={isLoading}
-          className="flex-1 h-14 text-lg"
-          style={{ backgroundColor: 'var(--gym-secondary, #10b981)' }}
+          className="flex-1 h-14 bg-slate-900 text-lg text-white hover:bg-slate-800"
         >
           <Check className="w-5 h-5 mr-2" />
           {isLoading ? 'Guardando...' : 'Finalizar'}
