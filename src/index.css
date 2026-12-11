@@ -87,3 +87,10 @@
     @apply bg-background text-foreground;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .workout-fields { animation: reveal-workout-fields 180ms ease-out both; }
+}
+@keyframes reveal-workout-fields {
+  from { opacity: .65; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

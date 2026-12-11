@@ -17,10 +17,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { db } from '@/db';
-import { useSelectedClient, useClientRoutines } from '@/hooks';
+import { useSelectedClient } from '@/hooks';
 import { EmptyState } from '@/components/EmptyState';
 // Validaciones inline para evitar imports no usados
-import type { Routine, WorkoutDraft } from '@/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { Routine, WorkoutDraft, WorkoutSession as CompletedWorkout } from '@/types';
 
 interface WorkoutSessionProps {
   onComplete: () => void;
@@ -29,9 +30,14 @@ interface WorkoutSessionProps {
 
 export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
   const { clientId, client } = useSelectedClient();
-  const { routines, hasRoutines } = useClientRoutines(clientId);
+  const [routines, setRoutines] = useState<Routine[]>([]);
+  const [history, setHistory] = useState<CompletedWorkout[]>([]);
+  const [readAttempt, setReadAttempt] = useState(0);
+  const [readError, setReadError] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed'>('saved');
   const [isLoading, setIsLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const persistedId = useRef<string | undefined>(undefined);
   const latestDraft = useRef<WorkoutDraft | undefined>(undefined);
   const [draft, setDraft] = useState<WorkoutDraft>();
   const [resumeExercise, setResumeExercise] = useState<string>();
@@ -39,7 +45,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
   
   const selectedRoutineId = draft?.routineId ?? '';
   const exerciseLogs = draft?.logs ?? {};
-  const [expandedExercises, setExpandedExercises] = useState<Set<string>>(new Set());
+  const [activeExercise, setActiveExercise] = useState<string>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const startTime = draft?.startedAt;
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -56,33 +62,51 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
 
   useEffect(() => {
     let active = true;
+    setLoaded(false);
+    setReadError(false);
     if (!clientId) { setLoaded(true); return; }
-    void db.drafts.get(clientId).then(saved => {
+
+    void Promise.all([
+      db.drafts.get(clientId),
+      db.getRoutinesByClient(clientId),
+      db.getWorkoutsByClient(clientId),
+    ]).then(([saved, clientRoutines, previousWorkouts]) => {
       if (!active) return;
       latestDraft.current = saved;
+      persistedId.current = saved?.id;
       setDraft(saved);
-      setExpandedExercises(new Set(saved?.lastExerciseId ? [saved.lastExerciseId] : Object.keys(saved?.logs ?? {})));
+      setRoutines(clientRoutines);
+      setHistory(previousWorkouts);
+      setActiveExercise(saved?.lastExerciseId ?? clientRoutines.find(routine => routine.id === saved?.routineId)?.exercises[0]?.id);
       setResumeExercise(saved?.lastExerciseId);
+      setSaveStatus('saved');
       setLoaded(true);
     }).catch(() => {
-      if (active) setErrors({ draft: 'No se pudo cargar el entrenamiento.' });
+      if (active) setReadError(true);
     });
     return () => { active = false; };
-  }, [clientId]);
+  }, [clientId, readAttempt]);
 
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
 
-  function keepDraft(next: WorkoutDraft, newDraft = false) {
+  function keepDraft(next: WorkoutDraft) {
     latestDraft.current = next;
     setDraft(next);
-    lastSave.current = db.transaction('rw', db.drafts, async () => {
+    setSaveStatus('saving');
+    const saving = db.transaction('rw', db.drafts, async () => {
       const existing = await db.drafts.get(next.clientId);
-      if (newDraft ? existing : existing?.id !== next.id) {
+      if (existing ? existing.id !== next.id : persistedId.current === next.id) {
         throw new Error('El borrador cambió en otra pestaña');
       }
       await db.drafts.put(next);
     });
-    void lastSave.current.catch(() => setErrors({ draft: 'No se pudo guardar el borrador. Reabre la ficha para recuperar la última versión guardada.' }));
+    lastSave.current = saving;
+    void saving.then(() => {
+      persistedId.current = next.id;
+      if (lastSave.current === saving) setSaveStatus('saved');
+    }, () => {
+      if (lastSave.current === saving) setSaveStatus('failed');
+    });
   }
 
   function startWorkout(routine: Routine) {
@@ -90,8 +114,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
     const logs = Object.fromEntries(routine.exercises.map(ex => [ex.id, {
       exerciseId: ex.id, exerciseName: ex.name, weight: 0, reps: ex.targetReps, sets: ex.sets,
     }]));
-    keepDraft({ id: crypto.randomUUID(), clientId, routineId: routine.id, startedAt: new Date(), logs }, true);
-    setExpandedExercises(new Set(routine.exercises.map(ex => ex.id)));
+    const firstExercise = routine.exercises[0]?.id;
+    keepDraft({ id: crypto.randomUUID(), clientId, routineId: routine.id, startedAt: new Date(), logs, lastExerciseId: firstExercise });
+    setActiveExercise(firstExercise);
   }
 
   const formatTime = (seconds: number) => {
@@ -109,15 +134,17 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
     });
   }
 
-  const toggleExpand = (exerciseId: string) => {
-    const newExpanded = new Set(expandedExercises);
-    if (newExpanded.has(exerciseId)) {
-      newExpanded.delete(exerciseId);
-    } else {
-      newExpanded.add(exerciseId);
+  function openExercise(exerciseId: string) {
+    const current = latestDraft.current;
+    if (activeExercise === exerciseId) {
+      setActiveExercise(undefined);
+      return;
     }
-    setExpandedExercises(newExpanded);
-  };
+    setActiveExercise(exerciseId);
+    if (current && !busy.current && current.lastExerciseId !== exerciseId) {
+      keepDraft({ ...current, lastExerciseId: exerciseId });
+    }
+  }
 
   const handleComplete = async () => {
     const current = latestDraft.current;
@@ -155,9 +182,23 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
     }
   };
 
-  if (!loaded) return <p role="status">{errors.draft ?? "Cargando entrenamiento…"}</p>;
+  if (readError) return (
+    <div className="rounded-xl border bg-white p-4 space-y-3">
+      <p role="alert">No se pudo cargar el entrenamiento.</p>
+      <Button variant="outline" className="min-h-11" onClick={() => setReadAttempt(value => value + 1)}>Reintentar</Button>
+    </div>
+  );
 
-  if (!hasRoutines) {
+  if (!loaded) return (
+    <div className="space-y-3" role="status">
+      <span className="sr-only">Cargando entrenamiento…</span>
+      <Skeleton className="h-24 rounded-xl motion-reduce:animate-none" />
+      <Skeleton className="h-44 rounded-xl motion-reduce:animate-none" />
+      <Skeleton className="h-20 rounded-xl motion-reduce:animate-none" />
+    </div>
+  );
+
+  if (routines.length === 0) {
     return (
       <div className="space-y-6">
         <EmptyState
@@ -222,7 +263,10 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-bold text-lg">{selectedRoutine.name}</h2>
-              <p className="text-sm text-slate-500">{client?.name}</p>
+              <p className="text-sm text-slate-600">{client?.name}</p>
+              <p role="status" className="mt-1 text-xs text-slate-600">
+                {saveStatus === 'saving' ? 'Guardando…' : saveStatus === 'saved' ? 'Guardado en este dispositivo' : 'Borrador sin guardar'}
+              </p>
             </div>
             <div 
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-mono text-lg"
@@ -239,14 +283,21 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
       <div className="space-y-3">
         {selectedRoutine.exercises.map((exercise, index) => {
           const log = exerciseLogs[exercise.id];
-          const isExpanded = expandedExercises.has(exercise.id);
+          const isExpanded = activeExercise === exercise.id;
+          const exerciseName = exercise.name.trim().toLocaleLowerCase();
+          const previous = history.find(workout => workout.exercises.some(entry =>
+            entry.exerciseId === exercise.id || entry.exerciseName.trim().toLocaleLowerCase() === exerciseName,
+          ));
+          const previousLog = previous?.exercises.find(entry =>
+            entry.exerciseId === exercise.id || entry.exerciseName.trim().toLocaleLowerCase() === exerciseName,
+          );
           
           if (!log) return null;
 
           return (
             <Card key={exercise.id} className={isExpanded ? 'ring-2 ring-blue-500' : ''}>
               <button type="button" className="w-full min-h-11 p-4 text-left" aria-expanded={isExpanded}
-                onClick={() => toggleExpand(exercise.id)}
+                onClick={() => openExercise(exercise.id)}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -259,7 +310,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                     <div>
                       <CardTitle className="text-base">{exercise.name}</CardTitle>
                       <p className="text-sm text-slate-500">
-                        Objetivo: {exercise.sets} series × {exercise.targetReps} reps
+                        {isExpanded
+                          ? `Objetivo: ${exercise.sets} series × ${exercise.targetReps} reps`
+                          : `${log.weight} kg · ${log.sets} × ${log.reps}`}
                       </p>
                     </div>
                   </div>
@@ -272,8 +325,24 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
               </button>
               
               {isExpanded && (
-                <CardContent className="px-4 pb-4 pt-0">
-                  <div className="grid grid-cols-3 gap-3">
+                <CardContent className="workout-fields px-4 pb-4 pt-0 space-y-4">
+                  {previous && previousLog ? (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-xs font-medium text-slate-600">
+                        Última sesión · {new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(previous.date)}
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900">{previousLog.weight} kg · {previousLog.reps} reps · {previousLog.sets} series</p>
+                      <Button variant="ghost" className="min-h-11 px-0 text-cyan-900" onClick={() => {
+                        const current = latestDraft.current;
+                        if (!current || busy.current) return;
+                        const { weight, reps, sets } = previousLog;
+                        keepDraft({ ...current, lastExerciseId: exercise.id, logs: { ...current.logs, [exercise.id]: { ...log, weight, reps, sets } } });
+                      }}>
+                        Usar valores anteriores
+                      </Button>
+                    </div>
+                  ) : <p className="text-xs text-slate-600">Primera sesión de este ejercicio.</p>}
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     <div className="space-y-1">
                       <Label className="text-xs">Peso (kg)</Label>
                       <Input
@@ -326,6 +395,14 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
         <p className="text-sm text-red-500 text-center">{errors.exercises}</p>
       )}
 
+      {saveStatus === 'failed' && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+          <p role="alert" className="text-sm text-red-800">No se pudieron guardar los cambios del borrador.</p>
+          <Button variant="ghost" className="min-h-11 px-0 text-red-800" onClick={() => {
+            if (latestDraft.current) keepDraft(latestDraft.current);
+          }}>Reintentar guardado</Button>
+        </div>
+      )}
       {errors.draft && <p role="alert" className="text-sm text-red-700">{errors.draft}</p>}
       {errors.submit && (
         <p className="text-sm text-red-500 text-center">{errors.submit}</p>
@@ -333,7 +410,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
 
       <Button type="button" variant="ghost" className="min-h-11 text-red-700" disabled={isLoading}
         onClick={async () => {
-          if (!clientId || !confirm('¿Descartar este entrenamiento en curso?')) return;
+          if (!clientId || busy.current || !confirm('¿Descartar este entrenamiento en curso?')) return;
+          busy.current = true;
+          setIsLoading(true);
           try {
             const draftId = latestDraft.current?.id;
             await db.transaction('rw', db.drafts, async () => {
@@ -342,12 +421,13 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
             onCancel();
           }
           catch { setErrors({ draft: 'No se pudo descartar el entrenamiento.' }); }
+          finally { busy.current = false; setIsLoading(false); }
         }}>Descartar borrador</Button>
       {/* Botones de acción */}
       <div className="flex gap-3 pt-4">
         <Button 
           onClick={() => void lastSave.current.then(onCancel).catch(() => setErrors({ draft: 'El borrador todavía no se ha guardado.' }))}
-          disabled={isLoading}
+          disabled={isLoading || saveStatus === 'failed'}
           variant="outline" 
           className="flex-1 h-14"
         >
@@ -356,7 +436,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
         </Button>
         <Button 
           onClick={handleComplete}
-          disabled={isLoading}
+          disabled={isLoading || saveStatus === 'failed'}
           className="flex-1 h-14 bg-slate-900 text-lg text-white hover:bg-slate-800"
         >
           <Check className="w-5 h-5 mr-2" />

@@ -39,15 +39,19 @@ function App() {
   const [isCreateRoutineOpen, setIsCreateRoutineOpen] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
+  const [initError, setInitError] = useState(false);
+  const [initAttempt, setInitAttempt] = useState(0);
+
   // Cargar configuración al iniciar
   useEffect(() => {
     const init = async () => {
       await prepareGym();
       await loadConfig();
+      if (useAppStore.getState().error) throw new Error('No se pudo abrir el gimnasio.');
       setIsInitialLoading(false);
     };
-    init();
-  }, [loadConfig]);
+    void init().catch(() => setInitError(true));
+  }, [initAttempt, loadConfig]);
 
   // Aplicar tema dinámico
   useDynamicTheme();
@@ -58,6 +62,16 @@ function App() {
       show(error, 'error');
     }
   }, [error, show]);
+
+  if (initError) return (
+    <main className="mx-auto max-w-sm space-y-4 p-6">
+      <p role="alert">No se pudo abrir el gimnasio.</p>
+      <button type="button" className="min-h-11 rounded-lg border px-4" onClick={() => {
+        setInitError(false);
+        setInitAttempt(value => value + 1);
+      }}>Reintentar</button>
+    </main>
+  );
 
   if (isInitialLoading) {
     return <LoadingScreen />;
