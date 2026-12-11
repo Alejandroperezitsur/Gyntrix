@@ -5,6 +5,7 @@
 
 import { demoMode } from '@/demoMode';
 import Dexie, { type Table } from 'dexie';
+import type { GymBackup } from './backup';
 import type { GymConfig, Client, Routine, WorkoutSession, WorkoutDraft } from '@/types';
 
 export class GyntrixDB extends Dexie {
@@ -203,29 +204,20 @@ export class GyntrixDB extends Dexie {
   // ============================================
   
   async exportAllData() {
-    const [gymConfig, clients, routines, workouts] = await Promise.all([
-      this.gymConfig.toArray(),
-      this.clients.toArray(),
-      this.routines.toArray(),
-      this.workouts.toArray(),
-    ]);
-
-    return {
-      version: '1.0.0',
-      exportedAt: new Date().toISOString(),
-      gymConfig: gymConfig[0] || null,
-      clients,
-      routines,
-      workouts,
-    };
+    return this.transaction('r', [this.gymConfig, this.clients, this.routines, this.workouts, this.drafts], async () => {
+      const [gymConfig, clients, routines, workouts, drafts] = await Promise.all([
+        this.getConfig(), this.clients.toArray(), this.routines.toArray(), this.workouts.toArray(), this.drafts.toArray(),
+      ]);
+      return {
+        version: '2.0.0',
+        exportedAt: new Date().toISOString(),
+        gymConfig: gymConfig ?? null,
+        clients, routines, workouts, drafts,
+      };
+    });
   }
 
-  async importAllData(data: {
-    gymConfig: GymConfig;
-    clients: Client[];
-    routines: Routine[];
-    workouts: WorkoutSession[];
-  }): Promise<void> {
+  async importAllData(data: GymBackup): Promise<void> {
     await this.transaction('rw', [this.gymConfig, this.clients, this.routines, this.workouts, this.drafts], async () => {
       await this.drafts.clear();
       await this.gymConfig.clear();
@@ -233,18 +225,11 @@ export class GyntrixDB extends Dexie {
       await this.routines.clear();
       await this.workouts.clear();
 
-      if (data.gymConfig) {
-        await this.gymConfig.put(data.gymConfig);
-      }
-      if (data.clients?.length) {
-        await this.clients.bulkPut(data.clients);
-      }
-      if (data.routines?.length) {
-        await this.routines.bulkPut(data.routines);
-      }
-      if (data.workouts?.length) {
-        await this.workouts.bulkPut(data.workouts);
-      }
+      if (data.gymConfig) await this.gymConfig.add(data.gymConfig);
+      await this.clients.bulkAdd(data.clients);
+      await this.routines.bulkAdd(data.routines);
+      await this.workouts.bulkAdd(data.workouts);
+      await this.drafts.bulkAdd(data.drafts);
     });
   }
 

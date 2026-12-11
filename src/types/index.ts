@@ -114,13 +114,3 @@ export interface ValidationError {
   field: string;
   message: string;
 }
-
-// --- EXPORT/IMPORT ---
-export interface ExportData {
-  version: string;
-  exportedAt: string;
-  gymConfig: GymConfig;
-  clients: Client[];
-  routines: Routine[];
-  workouts: WorkoutSession[];
-}

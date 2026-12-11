@@ -10,16 +10,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAppStore } from '@/store';
-import { fileToBase64, validateImage, downloadJSON, readJSONFile } from '@/utils';
+import { fileToBase64, validateImage, downloadJSON } from '@/utils';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { RestoreBackup } from './RestoreBackup';
 
 export function SettingsPanel() {
   const { 
     gymConfig, 
     saveConfig, 
     exportData, 
-    importData, 
     resetAll,
     isLoading,
     error,
@@ -32,12 +32,9 @@ export function SettingsPanel() {
   const [secondaryColor, setSecondaryColor] = useState(gymConfig?.secondaryColor || '#10b981');
   const [localError, setLocalError] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [showImportConfirm, setShowImportConfirm] = useState(false);
-  const [importDataPending, setImportDataPending] = useState<any>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const importInputRef = useRef<HTMLInputElement>(null);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,39 +84,6 @@ export function SettingsPanel() {
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
       setLocalError('Error al exportar');
-    }
-  };
-
-  const handleImportClick = () => {
-    importInputRef.current?.click();
-  };
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      const data = await readJSONFile(file);
-      setImportDataPending(data);
-      setShowImportConfirm(true);
-    } catch (err) {
-      setLocalError('Archivo inválido');
-    }
-  };
-
-  const confirmImport = async () => {
-    if (!importDataPending) return;
-
-    try {
-      await importData(importDataPending);
-      setShowImportConfirm(false);
-      setImportDataPending(null);
-      setSuccessMessage('Datos importados correctamente');
-      setTimeout(() => setSuccessMessage(null), 3000);
-      // Recargar la página para aplicar cambios
-      window.location.reload();
-    } catch (err) {
-      setLocalError('Error al importar datos');
     }
   };
 
@@ -271,30 +235,17 @@ export function SettingsPanel() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileJson className="w-5 h-5" />
-            Backup de datos
+            Respaldo de datos
           </CardTitle>
           <CardDescription>
-            Exporta o importa todos tus datos
+            Conserva clientes, rutinas, historial y entrenamientos en curso.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-3">
-            <Button onClick={handleExport} variant="outline" className="flex-1">
-              <Download className="w-4 h-4 mr-2" />
-              Exportar
-            </Button>
-            <Button onClick={handleImportClick} variant="outline" className="flex-1">
-              <Upload className="w-4 h-4 mr-2" />
-              Importar
-            </Button>
-          </div>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
+          <Button onClick={handleExport} variant="outline" className="min-h-11 w-full">
+            <Download aria-hidden="true" /> Exportar respaldo
+          </Button>
+          <div className="flex flex-col gap-2"><RestoreBackup /></div>
         </CardContent>
       </Card>
 
@@ -332,18 +283,6 @@ export function SettingsPanel() {
         variant="danger"
       />
 
-      <ConfirmDialog
-        isOpen={showImportConfirm}
-        title="¿Importar datos?"
-        message="Esto reemplazará todos los datos actuales. ¿Estás seguro?"
-        onConfirm={confirmImport}
-        onCancel={() => {
-          setShowImportConfirm(false);
-          setImportDataPending(null);
-        }}
-        confirmText="Importar"
-        variant="warning"
-      />
     </div>
   );
 }

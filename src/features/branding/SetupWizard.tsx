@@ -3,6 +3,7 @@
 // © APV Labs - Propiedad intelectual de APV Labs
 // ============================================
 
+import { RestoreBackup } from './RestoreBackup';
 import { useState, useRef } from 'react';
 import { Dumbbell, Upload, Check, Palette } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -282,6 +283,7 @@ export function SetupWizard() {
               </div>
             </div>
           )}
+          {step === 1 && <div className="mt-4 flex flex-col gap-2"><RestoreBackup /></div>}
         </CardContent>
       </Card>
     </div>

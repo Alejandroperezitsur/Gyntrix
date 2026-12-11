@@ -3,6 +3,7 @@
 // © APV Labs - Propiedad intelectual de APV Labs
 // ============================================
 
+import type { GymBackup } from '@/db/backup';
 import { create } from 'zustand';
 import type { 
   GymConfig, 
@@ -68,8 +69,8 @@ interface AppStore {
   getExerciseProgress: (clientId: string, exerciseName: string) => Promise<ExerciseProgress>;
   
   // --- Backup ---
-  exportData: () => Promise<object>;
-  importData: (data: any) => Promise<void>;
+  exportData: () => ReturnType<typeof db.exportAllData>;
+  importData: (data: GymBackup) => Promise<void>;
   resetAll: () => Promise<void>;
 }
 
@@ -141,7 +142,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (config) {
         set({ gymConfig: config, currentView: 'clients' });
       } else {
-        set({ currentView: 'setup' });
+        set({ gymConfig: null, currentView: 'setup' });
       }
     } catch (err) {
       set({ error: 'Error al cargar configuración' });
