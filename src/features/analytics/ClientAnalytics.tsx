@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - ANÁLITICAS DEL CLIENTE
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import { useState, useEffect } from 'react';

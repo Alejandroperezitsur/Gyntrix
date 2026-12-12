@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - CREAR RUTINA
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import { useState } from 'react';

@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - STORE (Zustand)
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import type { GymBackup } from '@/db/backup';

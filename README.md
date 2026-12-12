@@ -180,6 +180,6 @@ MIT License - Libre para uso personal y comercial.
 
 ---
 
-**© APV Labs - Propiedad intelectual de APV Labs**
+**© Alejandro Pérez Vázquez**
 
 Desarrollado con ❤️ para entrenadores y gimnasios.

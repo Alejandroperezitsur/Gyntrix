@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - HOOKS PERSONALIZADOS
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import { useState, useCallback, useEffect } from 'react';

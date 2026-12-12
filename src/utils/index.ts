@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - UTILIDADES
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import type { ValidationError } from '@/types';

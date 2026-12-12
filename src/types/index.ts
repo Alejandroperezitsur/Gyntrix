@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - TIPOS COMPLETOS
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 // --- CONFIGURACIÓN WHITE-LABEL ---

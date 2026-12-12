@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - APP PRINCIPAL
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import { prepareGym } from './demo';

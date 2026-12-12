@@ -1,6 +1,6 @@
 // ============================================
 // GYNTRIX - PANEL DE AJUSTES
-// © APV Labs - Propiedad intelectual de APV Labs
+// © Alejandro Pérez Vázquez
 // ============================================
 
 import { useState, useRef } from 'react';
