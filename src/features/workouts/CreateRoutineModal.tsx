@@ -25,11 +25,13 @@ import {
 } from '@/components/ui/select';
 import { useAppStore } from '@/store';
 import { useSelectedClient } from '@/hooks';
+import type { Routine } from '@/types';
 import { validateFields, validators, WEEKDAYS, COMMON_EXERCISES } from '@/utils';
 
 interface CreateRoutineModalProps {
   isOpen: boolean;
   onClose: () => void;
+  routine?: Routine | null;
 }
 
 interface ExerciseInput {
@@ -39,15 +41,18 @@ interface ExerciseInput {
   targetReps: string;
 }
 
-export function CreateRoutineModal({ isOpen, onClose }: CreateRoutineModalProps) {
-  const { createRoutine, isLoading } = useAppStore();
+export function CreateRoutineModal({ isOpen, onClose, routine = null }: CreateRoutineModalProps) {
+  if (!isOpen) return null;
+  return <RoutineForm key={routine?.id ?? 'new-routine'} onClose={onClose} routine={routine} />;
+}
+
+function RoutineForm({ onClose, routine }: { onClose: () => void; routine: Routine | null }) {
+  const { createRoutine, updateRoutine, isLoading } = useAppStore();
   const { clientId } = useSelectedClient();
   
-  const [name, setName] = useState('');
-  const [day, setDay] = useState('');
-  const [exercises, setExercises] = useState<ExerciseInput[]>([
-    { id: '1', name: '', sets: '3', targetReps: '10' }
-  ]);
+  const [name, setName] = useState(routine?.name ?? '');
+  const [day, setDay] = useState(routine?.day ?? '');
+  const [exercises, setExercises] = useState<ExerciseInput[]>(routine?.exercises.map(exercise => ({ id: exercise.id, name: exercise.name, sets: String(exercise.sets), targetReps: String(exercise.targetReps) })) ?? [{ id: crypto.randomUUID(), name: '', sets: '3', targetReps: '10' }]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const addExercise = () => {
@@ -118,24 +123,26 @@ export function CreateRoutineModal({ isOpen, onClose }: CreateRoutineModalProps)
     }
 
     try {
-      await createRoutine({
+      const updated = {
         clientId,
         name: name.trim(),
         day,
         exercises: exercises.map(e => ({
-          id: crypto.randomUUID(),
+          id: routine?.exercises.find(previous => previous.id === e.id)?.id ?? crypto.randomUUID(),
           name: e.name.trim(),
           sets: Number(e.sets),
           targetReps: Number(e.targetReps),
         })),
-      });
+      };
+      if (routine) await updateRoutine({ ...routine, ...updated });
+      else await createRoutine(updated);
       
       // Reset form
       setName('');
       setDay('');
       setExercises([{ id: '1', name: '', sets: '3', targetReps: '10' }]);
       onClose();
-    } catch (err) {
+    } catch {
       setErrors({ submit: 'Error al crear la rutina' });
     }
   };
@@ -149,16 +156,16 @@ export function CreateRoutineModal({ isOpen, onClose }: CreateRoutineModalProps)
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <Dialog open onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Dumbbell className="w-5 h-5" />
-              Nueva rutina
+              {routine ? 'Editar rutina' : 'Nueva rutina'}
             </DialogTitle>
             <DialogDescription>
-              Crea una rutina de entrenamiento
+              {routine ? 'Actualiza el plan de entrenamiento' : 'Crea una rutina de entrenamiento'}
             </DialogDescription>
           </DialogHeader>
 
@@ -231,24 +238,15 @@ export function CreateRoutineModal({ isOpen, onClose }: CreateRoutineModalProps)
                     </span>
                     <div className="flex-1 grid grid-cols-3 gap-2">
                       <div className="col-span-3 sm:col-span-1">
-                        <select
+                        <Input
+                          list={`common-exercises-${exercise.id}`}
+                          placeholder="Nombre del ejercicio"
                           value={exercise.name}
                           onChange={(e) => updateExercise(exercise.id, 'name', e.target.value)}
-                          className="w-full h-10 px-3 rounded-md border border-input bg-white text-sm"
-                        >
-                          <option value="">Seleccionar ejercicio</option>
-                          {COMMON_EXERCISES.map(ex => (
-                            <option key={ex} value={ex}>{ex}</option>
-                          ))}
-                          <option value="custom">Otro...</option>
-                        </select>
-                        {exercise.name === 'custom' && (
-                          <Input
-                            placeholder="Nombre del ejercicio"
-                            className="mt-2"
-                            onChange={(e) => updateExercise(exercise.id, 'name', e.target.value)}
-                          />
-                        )}
+                        />
+                        <datalist id={`common-exercises-${exercise.id}`}>
+                          {COMMON_EXERCISES.map(ex => <option key={ex} value={ex} />)}
+                        </datalist>
                       </div>
                       <Input
                         type="number"
@@ -298,7 +296,7 @@ export function CreateRoutineModal({ isOpen, onClose }: CreateRoutineModalProps)
               disabled={isLoading}
               style={{ backgroundColor: 'var(--gym-primary, #3b82f6)' }}
             >
-              {isLoading ? 'Guardando...' : 'Guardar rutina'}
+              {isLoading ? 'Guardando...' : routine ? 'Guardar cambios' : 'Guardar rutina'}
             </Button>
           </DialogFooter>
         </form>

@@ -17,11 +17,13 @@ import { SetupWizard } from '@/features/branding/SetupWizard';
 import { SettingsPanel } from '@/features/branding/SettingsPanel';
 import { ClientList } from '@/features/clients/ClientList';
 import { CreateClientModal } from '@/features/clients/CreateClientModal';
+import { EditClientModal } from '@/features/clients/EditClientModal';
 import { ClientDetail } from '@/features/clients/ClientDetail';
 import { CreateRoutineModal } from '@/features/workouts/CreateRoutineModal';
 import { WorkoutSession } from '@/features/workouts/WorkoutSession';
 import { ClientAnalytics } from '@/features/analytics/ClientAnalytics';
 import { GlobalAnalytics } from '@/features/analytics/GlobalAnalytics';
+import type { Routine } from '@/types';
 
 function App() {
   const { 
@@ -36,7 +38,9 @@ function App() {
   
   const { notification, show, hide } = useNotification();
   const [isCreateClientOpen, setIsCreateClientOpen] = useState(false);
+  const [isEditClientOpen, setIsEditClientOpen] = useState(false);
   const [isCreateRoutineOpen, setIsCreateRoutineOpen] = useState(false);
+  const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
   const [initError, setInitError] = useState(false);
@@ -103,10 +107,10 @@ function App() {
               selectClient(null);
               setView('clients');
             }}
-            onCreateRoutine={() => setIsCreateRoutineOpen(true)}
+            onCreateRoutine={(routine) => { setEditingRoutine(routine ?? null); setIsCreateRoutineOpen(true); }}
             onStartWorkout={() => setView('workout')}
             onViewAnalytics={() => setView('analytics')}
-            onEditClient={() => show('Función en desarrollo', 'info')}
+            onEditClient={() => setIsEditClientOpen(true)}
           />
         );
 
@@ -158,9 +162,15 @@ function App() {
         onClose={() => setIsCreateClientOpen(false)}
       />
 
+      <EditClientModal
+        isOpen={isEditClientOpen}
+        onClose={() => setIsEditClientOpen(false)}
+      />
+
       <CreateRoutineModal
         isOpen={isCreateRoutineOpen}
-        onClose={() => setIsCreateRoutineOpen(false)}
+        routine={editingRoutine}
+        onClose={() => { setIsCreateRoutineOpen(false); setEditingRoutine(null); }}
       />
 
       {/* Notificaciones */}

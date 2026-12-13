@@ -106,12 +106,19 @@ export class GyntrixDB extends Dexie {
   }
 
   async updateRoutine(routine: Routine): Promise<void> {
-    await this.routines.put({ ...routine, updatedAt: new Date() });
+    await this.transaction('rw', this.routines, this.drafts, async () => {
+      if (await this.drafts.where('routineId').equals(routine.id).first()) {
+        throw new Error('No se puede editar una rutina en un entrenamiento activo');
+      }
+      await this.routines.put({ ...routine, updatedAt: new Date() });
+    });
   }
 
   async deleteRoutine(id: string): Promise<void> {
     await this.transaction('rw', this.routines, this.drafts, async () => {
-      await this.drafts.where('routineId').equals(id).delete();
+      if (await this.drafts.where('routineId').equals(id).first()) {
+        throw new Error('No se puede eliminar una rutina en un entrenamiento activo');
+      }
       await this.routines.delete(id);
     });
   }

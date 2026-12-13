@@ -10,7 +10,6 @@ import {
   Dumbbell, 
   Calendar, 
   AlertTriangle,
-  ChevronRight,
   Plus,
   Play,
   BarChart3,
@@ -25,10 +24,11 @@ import { useSelectedClient, useClientRoutines, useClientWorkouts } from '@/hooks
 import { EmptyState } from '@/components/EmptyState';
 import { formatDate, formatWeight, formatRelativeDate } from '@/utils';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import type { ClientAnalytics, Routine } from '@/types';
 
 interface ClientDetailProps {
   onBack: () => void;
-  onCreateRoutine: () => void;
+  onCreateRoutine: (routine?: Routine) => void;
   onStartWorkout: () => void;
   onViewAnalytics: () => void;
   onEditClient: () => void;
@@ -45,13 +45,17 @@ export function ClientDetail({
   const { routines, hasRoutines } = useClientRoutines(clientId);
   const { workouts, hasWorkouts, lastWorkout, totalWorkouts } = useClientWorkouts(clientId);
   const { deleteClient, getClientAnalytics } = useAppStore();
-  const [hasDraft, setHasDraft] = useState(false);
+  const [activeDraftRoutineId, setActiveDraftRoutineId] = useState<string | null>(null);
+  const hasDraft = activeDraftRoutineId !== null;
+  const [routineToDelete, setRoutineToDelete] = useState<Routine | null>(null);
+  const [routineError, setRoutineError] = useState('');
+  const { deleteRoutine } = useAppStore();
   useEffect(() => {
     const subscription = liveQuery(() => clientId ? db.drafts.get(clientId) : undefined)
-      .subscribe({ next: draft => setHasDraft(!!draft), error: () => setHasDraft(false) });
+      .subscribe({ next: draft => setActiveDraftRoutineId(draft?.routineId ?? null), error: () => setActiveDraftRoutineId(null) });
     return () => subscription.unsubscribe();
   }, [clientId]);
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [analytics, setAnalytics] = useState<ClientAnalytics | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
@@ -75,6 +79,18 @@ export function ClientDetail({
   const handleDelete = async () => {
     await deleteClient(client.id);
     onBack();
+  };
+
+  const confirmDeleteRoutine = async () => {
+    if (!routineToDelete) return;
+    try {
+      await deleteRoutine(routineToDelete.id);
+      setRoutineToDelete(null);
+      setRoutineError('');
+    } catch {
+      setRoutineError('No se pudo eliminar la rutina. Si hay un entrenamiento activo, termínalo antes.');
+      setRoutineToDelete(null);
+    }
   };
 
   return (
@@ -161,7 +177,7 @@ export function ClientDetail({
           <span className="text-xs text-center">{hasDraft ? 'Continuar entrenamiento' : 'Entrenar'}</span>
         </Button>
         <Button 
-          onClick={onCreateRoutine}
+          onClick={() => onCreateRoutine()}
           variant="outline"
           className="h-16 flex-col gap-1"
         >
@@ -200,7 +216,7 @@ export function ClientDetail({
               description="Crea una rutina para este cliente"
               icon={<Dumbbell className="w-12 h-12 text-slate-300" />}
               action={
-                <Button onClick={onCreateRoutine}>
+                <Button onClick={() => onCreateRoutine()}>
                   <Plus className="w-4 h-4 mr-2" />
                   Crear rutina
                 </Button>
@@ -209,9 +225,9 @@ export function ClientDetail({
           ) : (
             <div className="space-y-3">
               {routines.map((routine) => (
-                <Card key={routine.id} className="hover:shadow-md transition-shadow">
+                <Card key={routine.id} className="transition-shadow hover:shadow-md">
                   <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <div>
                         <h3 className="font-semibold text-slate-800">{routine.name}</h3>
                         <p className="text-sm text-slate-500">{routine.day}</p>
@@ -219,8 +235,12 @@ export function ClientDetail({
                           {routine.exercises.length} ejercicios
                         </p>
                       </div>
-                      <ChevronRight className="w-5 h-5 text-slate-400" />
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button type="button" variant="ghost" size="sm" disabled={activeDraftRoutineId === routine.id} onClick={() => onCreateRoutine(routine)} aria-label={`Editar ${routine.name}`}><Edit className="size-4" /><span className="sr-only sm:not-sr-only">Editar</span></Button>
+                        <Button type="button" variant="ghost" size="icon" disabled={activeDraftRoutineId === routine.id} onClick={() => setRoutineToDelete(routine)} aria-label={`Eliminar ${routine.name}`}><Trash2 className="size-4 text-red-500" /></Button>
+                      </div>
                     </div>
+                    {activeDraftRoutineId === routine.id && <p className="mt-3 text-xs text-amber-700">Rutina bloqueada mientras hay un entrenamiento en curso.</p>}
                   </CardContent>
                 </Card>
               ))}
@@ -268,7 +288,7 @@ export function ClientDetail({
       </Tabs>
 
       {/* Alertas de progreso */}
-      {analytics?.stalledExercises?.length > 0 && (
+      {analytics && analytics.stalledExercises.length > 0 && (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
@@ -284,6 +304,8 @@ export function ClientDetail({
         </Card>
       )}
 
+      {routineError && <p role="alert" className="text-sm text-red-600">{routineError}</p>}
+
       <ConfirmDialog
         isOpen={showDeleteConfirm}
         title="¿Eliminar cliente?"
@@ -291,6 +313,15 @@ export function ClientDetail({
         onConfirm={handleDelete}
         onCancel={() => setShowDeleteConfirm(false)}
         confirmText="Eliminar"
+        variant="danger"
+      />
+      <ConfirmDialog
+        isOpen={!!routineToDelete}
+        title="¿Eliminar rutina?"
+        message={`Se eliminará “${routineToDelete?.name ?? ''}”. El historial de entrenamientos completados se conservará.`}
+        onConfirm={() => void confirmDeleteRoutine()}
+        onCancel={() => setRoutineToDelete(null)}
+        confirmText="Eliminar rutina"
         variant="danger"
       />
     </div>
