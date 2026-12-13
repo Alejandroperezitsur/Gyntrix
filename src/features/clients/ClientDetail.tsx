@@ -100,18 +100,18 @@ export function ClientDetail({
         className="border-l-4"
         style={{ borderLeftColor: 'var(--gym-primary, #3b82f6)' }}
       >
-        <CardContent className="p-6">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-4">
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <div 
-                className="w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-2xl"
+                className="w-16 h-16 shrink-0 rounded-full flex items-center justify-center text-white font-bold text-2xl"
                 style={{ backgroundColor: 'var(--gym-primary, #3b82f6)' }}
               >
                 {client.name.charAt(0).toUpperCase()}
               </div>
-              <div>
-                <h2 className="text-2xl font-bold text-slate-800">{client.name}</h2>
-                <div className="flex items-center gap-4 text-slate-500 mt-1">
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words text-2xl font-bold text-slate-800">{client.name}</h2>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-500">
                   <span>{client.age} años</span>
                   <span>•</span>
                   <span>{formatWeight(client.currentWeight)}</span>
@@ -131,7 +131,7 @@ export function ClientDetail({
                 </div>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 self-end sm:self-auto">
               <Button variant="ghost" size="icon" className="size-11" aria-label="Editar cliente" title="Editar cliente" onClick={onEditClient}>
                 <Edit className="w-5 h-5" />
               </Button>
