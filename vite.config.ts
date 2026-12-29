@@ -3,12 +3,11 @@ import { readFileSync } from 'node:fs';
 import path from "path"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
-import { inspectAttr } from 'kimi-plugin-inspect-react'
 
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [inspectAttr(), react(), {
+  plugins: [react(), {
     name: 'gyntrix-offline-shell',
     enforce: 'post',
     generateBundle(_, bundle) {

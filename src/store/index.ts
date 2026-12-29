@@ -1,3 +1,4 @@
+import { analyzeExerciseProgress } from '@/domain/progress';
 // ============================================
 // GYNTRIX - STORE (Zustand)
 // © Alejandro Pérez Vázquez
@@ -12,8 +13,7 @@ import type {
   WorkoutSession, 
   View, 
   ClientAnalytics,
-  ExerciseProgress,
-  ProgressStatus 
+  ExerciseProgress
 } from '@/types';
 import { db } from '@/db';
 
@@ -77,42 +77,6 @@ interface AppStore {
 // ============================================
 // HELPERS DE ANÁLISIS
 // ============================================
-function analyzeExerciseProgress(
-  history: { date: Date; weight: number; reps: number }[]
-): { status: ProgressStatus; trend: 'up' | 'down' | 'flat' } {
-  if (history.length < 2) {
-    return { status: 'stable', trend: 'flat' };
-  }
-
-  // Ordenar por fecha (más reciente primero)
-  const sorted = [...history].sort((a, b) => 
-    new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-
-  const latest = sorted[0];
-  const previous = sorted[1];
-  const threeSessionsAgo = sorted[2];
-
-  // Calcular volumen (peso × reps)
-  const latestVolume = latest.weight * latest.reps;
-  const previousVolume = previous.weight * previous.reps;
-
-  // Detectar progreso
-  if (latestVolume > previousVolume) {
-    return { status: 'progress', trend: 'up' };
-  }
-
-  // Detectar estancamiento (3 sesiones sin mejora)
-  if (threeSessionsAgo) {
-    const threeAgoVolume = threeSessionsAgo.weight * threeSessionsAgo.reps;
-    if (latestVolume <= threeAgoVolume) {
-      return { status: 'stalled', trend: 'flat' };
-    }
-  }
-
-  return { status: 'stable', trend: latestVolume === previousVolume ? 'flat' : 'down' };
-}
-
 // ============================================
 // STORE PRINCIPAL
 // ============================================
