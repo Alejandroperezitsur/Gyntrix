@@ -249,6 +249,10 @@ export function SettingsPanel() {
         </CardContent>
       </Card>
 
+      <p className="text-center text-xs text-slate-500 py-2" title="Versión de esta compilación">
+        {import.meta.env.VITE_APP_VERSION || 'v1.0.0'} · Gyntrix
+      </p>
+
       {/* Zona peligrosa */}
       <Card className="border-red-200">
         <CardHeader>

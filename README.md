@@ -47,6 +47,12 @@ El deploy se publica en GitHub Pages al hacer push a `main` con `.github/workflo
 - `src/store`: estado global con Zustand.
 - `src/components`: layout, navegación inferior, header, estados vacíos/error y diálogos.
 
+## Releases
+
+- Releases permanentes y paquetes ZIP con checksums: <https://github.com/Alejandroperezitsur/Gyntrix/releases>
+- `main` despliega en GitHub Pages continuamente; un tag anotado `vX.Y.Z` verifica `package.json`, vuelve a desplegar Pages y crea el GitHub Release.
+- Proceso completo: [`docs/release-process.md`](docs/release-process.md). Historial: [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Capturas
 
 La captura de la configuración inicial está en `docs/gyntrix-demo.png`. Las capturas de demo usadas en el portafolio están en <https://alejandroperezdev.com/#proyectos>.
