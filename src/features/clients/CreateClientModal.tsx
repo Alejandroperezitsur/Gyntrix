@@ -101,7 +101,7 @@ export function CreateClientModal({ isOpen, onClose }: CreateClientModalProps) {
                 Nombre completo <span className="text-red-500">*</span>
               </Label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <Input
                   id="name"
                   placeholder="Ej: Juan Pérez"
@@ -122,7 +122,7 @@ export function CreateClientModal({ isOpen, onClose }: CreateClientModalProps) {
                 Edad <span className="text-red-500">*</span>
               </Label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <Input
                   id="age"
                   type="number"
@@ -145,7 +145,7 @@ export function CreateClientModal({ isOpen, onClose }: CreateClientModalProps) {
                 Peso inicial (kg) <span className="text-red-500">*</span>
               </Label>
               <div className="relative">
-                <Weight className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Weight className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <Input
                   id="weight"
                   type="number"

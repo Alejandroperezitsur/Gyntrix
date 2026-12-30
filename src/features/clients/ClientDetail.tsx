@@ -233,7 +233,7 @@ export function ClientDetail({
                       <div>
                         <h3 className="font-semibold text-slate-800">{routine.name}</h3>
                         <p className="text-sm text-slate-500">{routine.day}</p>
-                        <p className="text-sm text-slate-400 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           {routine.exercises.length} ejercicios
                         </p>
                       </div>
@@ -277,7 +277,7 @@ export function ClientDetail({
                           {workout.exercises.length} ejercicios completados
                         </p>
                       </div>
-                      <div className="text-right text-sm text-slate-400">
+                      <div className="text-right text-sm text-slate-500">
                         {workout.exercises.reduce((sum, e) => sum + e.sets, 0)} series
                       </div>
                     </div>

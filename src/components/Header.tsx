@@ -35,6 +35,7 @@ export function Header() {
               variant="ghost" 
               size="icon" 
               onClick={handleBack}
+              aria-label="Volver"
               className="mr-1"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -75,7 +76,7 @@ export function Header() {
               style={currentView === 'clients' ? { backgroundColor: 'var(--gym-primary, #3b82f6)' } : {}}
             >
               <Users className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Clientes</span>
+              <span className="sr-only sm:not-sr-only">Clientes</span>
             </Button>
             
             <Button
@@ -86,7 +87,7 @@ export function Header() {
               style={currentView === 'analytics' ? { backgroundColor: 'var(--gym-primary, #3b82f6)' } : {}}
             >
               <BarChart3 className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Análisis</span>
+              <span className="sr-only sm:not-sr-only">Análisis</span>
             </Button>
             
             <Button
@@ -97,7 +98,7 @@ export function Header() {
               style={currentView === 'settings' ? { backgroundColor: 'var(--gym-primary, #3b82f6)' } : {}}
             >
               <Settings className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Ajustes</span>
+              <span className="sr-only sm:not-sr-only">Ajustes</span>
             </Button>
           </nav>
         )}

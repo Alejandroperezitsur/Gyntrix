@@ -23,7 +23,7 @@ Aplicación **white-label y offline-first** para gimnasios: configura tu marca, 
 
 ## Stack
 
-React 18, TypeScript, Vite, Zustand, Dexie.js (IndexedDB), Tailwind CSS, shadcn/ui y Lucide. Build con `npm run build`, lint con `npm run lint`.
+React 19, TypeScript, Vite, Zustand, Dexie.js (IndexedDB), Tailwind CSS, shadcn/ui y Lucide. Motor de progreso puro (`src/domain/progress.ts`), persistencia y validaci?n de respaldos con pruebas (10 pruebas Vitest, incluida fake-indexeddb); las dependencias sin uso fueron retiradas en la fase de ingenier?a.
 
 ## Uso local
 

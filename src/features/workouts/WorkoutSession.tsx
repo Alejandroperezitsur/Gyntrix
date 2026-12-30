@@ -345,9 +345,9 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                     </div>
                   </div>
                   {isExpanded ? (
-                    <ChevronUp className="w-5 h-5 text-slate-400" />
+                    <ChevronUp className="w-5 h-5 text-slate-500" />
                   ) : (
-                    <ChevronDown className="w-5 h-5 text-slate-400" />
+                    <ChevronDown className="w-5 h-5 text-slate-500" />
                   )}
                 </div>
               </button>

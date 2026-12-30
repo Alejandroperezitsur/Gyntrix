@@ -64,7 +64,7 @@ export function ClientList({ onCreateClient, onSelectClient }: ClientListProps) 
       {/* Barra de búsqueda y botón */}
       <div className="flex gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
           <Input
             placeholder="Buscar cliente..."
             value={searchTerm}
@@ -78,7 +78,7 @@ export function ClientList({ onCreateClient, onSelectClient }: ClientListProps) 
           style={{ backgroundColor: 'var(--gym-primary, #3b82f6)' }}
         >
           <Plus className="w-5 h-5 sm:mr-2" />
-          <span className="hidden sm:inline">Nuevo</span>
+          <span className="sr-only sm:not-sr-only">Nuevo</span>
         </Button>
       </div>
 
@@ -114,7 +114,7 @@ export function ClientList({ onCreateClient, onSelectClient }: ClientListProps) 
                     </div>
                   </div>
                 </div>
-                <div className="text-right text-sm text-slate-400">
+                <div className="text-right text-sm text-slate-500">
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
                     <span>{formatRelativeDate(client.createdAt)}</span>

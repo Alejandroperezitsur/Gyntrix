@@ -146,7 +146,7 @@ export function SettingsPanel() {
                 {logo ? (
                   <img src={logo} alt="Logo" className="w-full h-full object-contain p-2" />
                 ) : (
-                  <span className="text-slate-400 text-xs">Sin logo</span>
+                  <span className="text-slate-500 text-xs">Sin logo</span>
                 )}
               </div>
               <div>
