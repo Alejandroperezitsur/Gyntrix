@@ -378,7 +378,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                         step="0.5"
                         value={log.weight || ''}
                         onChange={(e) => updateExerciseLog(exercise.id, 'weight', Number(e.target.value))}
-                        className="h-12 text-lg text-center"
+                        className={`h-12 text-lg text-center ${errors[exercise.id] ? 'border-red-500' : ''}`}
                         placeholder="0"
                         min="0"
                         aria-label={exercise.name + ': peso en kg'}
@@ -391,7 +391,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                         aria-label={exercise.name + ': repeticiones'}
                         value={log.reps || ''}
                         onChange={(e) => updateExerciseLog(exercise.id, 'reps', Number(e.target.value))}
-                        className="h-12 text-lg text-center"
+                        className={`h-12 text-lg text-center ${errors[exercise.id] ? 'border-red-500' : ''}`}
                         placeholder="0"
                         min="1"
                       />
@@ -403,7 +403,7 @@ export function WorkoutSession({ onComplete, onCancel }: WorkoutSessionProps) {
                         aria-label={exercise.name + ': series'}
                         value={log.sets || ''}
                         onChange={(e) => updateExerciseLog(exercise.id, 'sets', Number(e.target.value))}
-                        className="h-12 text-lg text-center"
+                        className={`h-12 text-lg text-center ${errors[exercise.id] ? 'border-red-500' : ''}`}
                         placeholder="0"
                         min="1"
                       />
